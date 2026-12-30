@@ -1,0 +1,911 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="emerald">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CommitCourt — Multi-Agent AI Code Review | Yash Shukla</title>
+  <style>
+    :root {
+      --bg: #04120e;
+      --bg-elev: #071d16;
+      --card: #0a251c;
+      --card-2: #0e3125;
+      --border: #174a38;
+      --text: #ecfdf5;
+      --muted: #8fb8a8;
+      --accent: #10b981;
+      --accent-2: #34d399;
+      --accent-glow: rgba(16, 185, 129, 0.25);
+      --gold: #f59e0b;
+      --danger: #f43f5e;
+      --info: #38bdf8;
+      --font-mono: 'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, monospace;
+      --font-sans: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      background: radial-gradient(circle at top right, #0b3326 0%, var(--bg) 55%);
+      color: var(--text);
+      font-family: var(--font-sans);
+      min-height: 100vh;
+      line-height: 1.5;
+    }
+
+    .container { max-width: 1280px; margin: 0 auto; padding: 20px; }
+
+    /* Header */
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 16px 22px;
+      background: rgba(7, 29, 22, 0.85);
+      backdrop-filter: blur(10px);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      margin-bottom: 20px;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .logo {
+      width: 42px; height: 42px; border-radius: 12px;
+      background: linear-gradient(135deg, var(--accent), #047857);
+      display: grid; place-items: center; font-weight: 800; font-size: 18px;
+      box-shadow: 0 0 20px var(--accent-glow);
+    }
+    .brand h1 { font-size: 20px; letter-spacing: -0.02em; }
+    .brand p { font-size: 12px; color: var(--muted); }
+    .header-badges { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .badge {
+      font-size: 12px; padding: 6px 12px; border-radius: 999px;
+      border: 1px solid var(--border); background: var(--card); color: var(--accent-2);
+      display: inline-flex; align-items: center; gap: 6px;
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 8px var(--accent); }
+    .dot.offline { background: var(--gold); box-shadow: 0 0 8px rgba(245, 158, 11, 0.5); }
+
+    /* KPI Row */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+    .kpi-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+    }
+    .kpi-label { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+    .kpi-val { font-size: 26px; font-weight: 700; margin-top: 4px; color: var(--text); }
+    .kpi-sub { font-size: 12px; color: var(--accent-2); margin-top: 2px; }
+
+    /* Main Grid */
+    .main-grid {
+      display: grid;
+      grid-template-columns: 1.05fr 0.95fr;
+      gap: 20px;
+    }
+    @media (max-width: 980px) { .main-grid { grid-template-columns: 1fr; } }
+
+    .panel {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    .panel-head {
+      padding: 14px 18px;
+      background: var(--bg-elev);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .panel-title { font-weight: 600; font-size: 14px; display: flex; align-items: center; gap: 8px; }
+    .panel-body { padding: 16px; flex: 1; }
+
+    /* Controls */
+    .btn-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    button, .file-label {
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: var(--card-2);
+      color: var(--text);
+      padding: 8px 13px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 500;
+      transition: all 0.15s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    button:hover, .file-label:hover { border-color: var(--accent); background: #123e2e; }
+    button.primary {
+      background: linear-gradient(135deg, var(--accent), #059669);
+      border-color: var(--accent-2);
+      color: #022c22;
+      font-weight: 700;
+    }
+    button.primary:hover { filter: brightness(1.08); }
+    button.active {
+      background: var(--accent);
+      color: #022c22;
+      border-color: var(--accent-2);
+      font-weight: 700;
+    }
+    input[type="file"] { display: none; }
+
+    /* Scenario Pills */
+    .scenarios { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+    .pill {
+      font-size: 12px; padding: 6px 12px; border-radius: 999px;
+      background: var(--bg-elev); border: 1px solid var(--border); color: var(--muted);
+    }
+    .pill.active, .pill:hover { color: var(--text); border-color: var(--accent); background: #0f3a2c; }
+
+    /* Editor */
+    .editor-wrap {
+      display: flex;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      background: #020c09;
+      height: 360px;
+    }
+    .line-nums {
+      width: 46px;
+      padding: 12px 8px;
+      text-align: right;
+      font-family: var(--font-mono);
+      font-size: 13px;
+      line-height: 1.6;
+      color: #4f7b6a;
+      background: #03110d;
+      border-right: 1px solid var(--border);
+      user-select: none;
+      overflow: hidden;
+    }
+    textarea#codeInput {
+      flex: 1;
+      border: none;
+      outline: none;
+      resize: none;
+      padding: 12px;
+      background: transparent;
+      color: #d1fae5;
+      font-family: var(--font-mono);
+      font-size: 13px;
+      line-height: 1.6;
+      white-space: pre;
+      overflow: auto;
+    }
+
+    /* Playback Bar */
+    .playback {
+      display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between;
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+    }
+
+    /* Judges & Debate Feed */
+    .filter-bar { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+    .feed { display: flex; flex-direction: column; gap: 12px; max-height: 410px; overflow-y: auto; padding-right: 4px; }
+    .judge-card {
+      background: var(--bg-elev);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--accent);
+      border-radius: 12px;
+      padding: 12px 14px;
+      animation: fadeIn 0.25s ease;
+    }
+    .judge-card.security { border-left-color: var(--danger); }
+    .judge-card.performance { border-left-color: var(--gold); }
+    .judge-card.ux { border-left-color: var(--info); }
+    .judge-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+    .judge-name { font-weight: 700; font-size: 13px; }
+    .sev {
+      font-size: 11px; padding: 2px 8px; border-radius: 999px; font-weight: 700; text-transform: uppercase;
+    }
+    .sev.Critical { background: rgba(244, 63, 94, 0.2); color: #fda4af; border: 1px solid rgba(244, 63, 94, 0.4); }
+    .sev.High { background: rgba(245, 158, 11, 0.2); color: #fcd34d; border: 1px solid rgba(245, 158, 11, 0.4); }
+    .sev.Medium { background: rgba(56, 189, 248, 0.2); color: #7dd3fc; border: 1px solid rgba(56, 189, 248, 0.4); }
+    .sev.Low { background: rgba(16, 185, 129, 0.2); color: #6ee7b7; border: 1px solid rgba(16, 185, 129, 0.4); }
+    .judge-msg { font-size: 13px; color: #d1fae5; }
+    .judge-meta { font-size: 12px; color: var(--muted); margin-top: 6px; display: flex; justify-content: space-between; align-items: center; }
+
+    /* Verdict & Diff */
+    .verdict-box {
+      margin-top: 20px;
+      background: linear-gradient(135deg, rgba(16,185,129,0.12), rgba(7,29,22,0.95));
+      border: 1px solid var(--accent);
+      border-radius: 16px;
+      padding: 18px;
+    }
+    .diff-section { margin-top: 20px; }
+    .diff-container {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      background: #020c09;
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      overflow-x: auto;
+    }
+    .diff-unified .diff-line { padding: 3px 12px; white-space: pre; }
+    .diff-add { background: rgba(16, 185, 129, 0.16); color: #6ee7b7; }
+    .diff-del { background: rgba(244, 63, 94, 0.16); color: #fda4af; }
+    .diff-ctx { color: #9ec5b6; }
+    .diff-split { display: grid; grid-template-columns: 1fr 1fr; }
+    .diff-split-col { border-right: 1px solid var(--border); }
+    .diff-split-col:last-child { border-right: none; }
+    .diff-split-head { padding: 6px 12px; background: var(--bg-elev); border-bottom: 1px solid var(--border); font-weight: 700; font-size: 12px; }
+    .diff-split .diff-line { padding: 3px 12px; white-space: pre; min-height: 22px; }
+
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+
+    footer {
+      margin-top: 28px;
+      padding: 18px 22px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+    footer a { color: var(--accent-2); text-decoration: none; font-weight: 600; }
+    footer a:hover { text-decoration: underline; }
+    .empty-state { color: var(--muted); text-align: center; padding: 36px 16px; font-size: 13px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="brand">
+        <div class="logo">CC</div>
+        <div>
+          <h1>CommitCourt</h1>
+          <p>Multi-Agent AI Code Review Courtroom &bull; Emerald Studio &bull; by Yash Shukla</p>
+        </div>
+      </div>
+      <div class="header-badges">
+        <span class="badge" id="backendStatus"><span class="dot offline" id="statusDot"></span><span id="statusText">Checking backend...</span></span>
+        <span class="badge">Ctrl+Enter to Convene</span>
+      </div>
+    </header>
+
+    <section class="kpi-grid">
+      <div class="kpi-card">
+        <div class="kpi-label">Trust Score</div>
+        <div class="kpi-val" id="kpiScore">--</div>
+        <div class="kpi-sub" id="kpiGrade">Awaiting verdict</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Issues Found</div>
+        <div class="kpi-val" id="kpiIssues">0</div>
+        <div class="kpi-sub" id="kpiCritical">0 critical</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Active Judges</div>
+        <div class="kpi-val">3</div>
+        <div class="kpi-sub">Security &bull; Perf &bull; UX</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Engine Mode</div>
+        <div class="kpi-val" id="kpiMode" style="font-size:20px;margin-top:8px;">Hybrid</div>
+        <div class="kpi-sub" id="kpiEngineSub">API + Local Fallback</div>
+      </div>
+    </section>
+
+    <div class="main-grid">
+      <!-- Editor Panel -->
+      <div class="panel">
+        <div class="panel-head">
+          <div class="panel-title">Commit / Code Input</div>
+          <div class="btn-row">
+            <label class="file-label" for="fileUpload">Upload File</label>
+            <input type="file" id="fileUpload" accept=".js,.jsx,.ts,.tsx,.py,.sql,.html,.css,.json,.txt" />
+            <button id="clearBtn">Clear</button>
+          </div>
+        </div>
+        <div class="panel-body">
+          <div class="scenarios" id="scenarioPills">
+            <button class="pill active" data-scenario="sql_login">SQL Injection Login</button>
+            <button class="pill" data-scenario="payment_double">Double-Charge Payment</button>
+            <button class="pill" data-scenario="react_secret">Leaked API Secret</button>
+            <button class="pill" data-scenario="async_race">Async Race Condition</button>
+          </div>
+          <div class="editor-wrap">
+            <div class="line-nums" id="lineNums">1</div>
+            <textarea id="codeInput" spellcheck="false" placeholder="Paste code or load a scenario..."></textarea>
+          </div>
+          <div class="playback">
+            <div class="btn-row">
+              <button class="primary" id="conveneBtn">Convene Court</button>
+              <button id="pauseBtn" disabled>Pause</button>
+              <button id="replayBtn" disabled>Replay</button>
+            </div>
+            <div class="btn-row">
+              <button class="speed-btn active" data-speed="650">1x</button>
+              <button class="speed-btn" data-speed="250">2x</button>
+              <button class="speed-btn" data-speed="0">Instant</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Courtroom Panel -->
+      <div class="panel">
+        <div class="panel-head">
+          <div class="panel-title">Courtroom Debate Feed</div>
+          <div class="btn-row">
+            <button id="exportMdBtn" disabled>Export .md</button>
+            <button id="printBtn" disabled>Print / PDF</button>
+          </div>
+        </div>
+        <div class="panel-body">
+          <div class="filter-bar">
+            <button class="filter-btn active" data-filter="All">All</button>
+            <button class="filter-btn" data-filter="Critical">Critical</button>
+            <button class="filter-btn" data-filter="High">High</button>
+            <button class="filter-btn" data-filter="Medium">Medium</button>
+            <button class="filter-btn" data-filter="security">Security</button>
+            <button class="filter-btn" data-filter="performance">Perf</button>
+            <button class="filter-btn" data-filter="ux">UX</button>
+          </div>
+          <div class="feed" id="debateFeed">
+            <div class="empty-state">Click <strong>Convene Court</strong> to watch the Security, Performance, and UX judges debate this commit.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Verdict -->
+    <section class="verdict-box" id="verdictBox" style="display:none;">
+      <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;">
+        <div>
+          <h3 id="verdictTitle" style="font-size:18px;color:var(--accent-2);">Verdict Issued</h3>
+          <p id="verdictSummary" style="font-size:13.5px;color:var(--text);margin-top:4px;"></p>
+        </div>
+        <div class="btn-row">
+          <button class="primary" id="applyPatchBtn">Apply Patch to Editor</button>
+          <button id="copyPatchBtn">Copy Patched Code</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Diff Viewer -->
+    <section class="panel diff-section" id="diffSection" style="display:none;">
+      <div class="panel-head">
+        <div class="panel-title">Patched Diff Viewer</div>
+        <div class="btn-row">
+          <button id="diffUnifiedBtn" class="active">Unified</button>
+          <button id="diffSplitBtn">Side-by-Side</button>
+        </div>
+      </div>
+      <div class="panel-body">
+        <div class="diff-container" id="diffContainer"></div>
+      </div>
+    </section>
+
+    <footer>
+      <div>Built by <strong style="color:var(--text);">Yash Shukla</strong> &bull; CommitCourt</div>
+      <div style="display:flex;gap:16px;">
+        <a href="https://github.com/yash130608" target="_blank" rel="noopener">GitHub</a>
+        <a href="https://www.linkedin.com/in/yash-shukla-24907b368/" target="_blank" rel="noopener">LinkedIn</a>
+      </div>
+    </footer>
+  </div>
+
+  <script>
+    const SCENARIOS = {
+      sql_login: {
+        name: "SQL Injection Login",
+        code: `function loginUser(req, res) {
+  const { username, password } = req.body;
+  const query = "SELECT * FROM users WHERE username = '" + username + "' AND password = '" + password + "'";
+  db.query(query, (err, rows) => {
+    if (rows.length > 0) {
+      res.send({ ok: true, user: rows[0] });
+    } else {
+      res.send({ ok: false, msg: "bad" });
+    }
+  });
+}`,
+        patched: `async function loginUser(req, res) {
+  const { username, password } = req.body || {};
+  if (!username || !password) {
+    return res.status(400).json({ ok: false, error: "Username and password are required." });
+  }
+  const rows = await db.query("SELECT id, username, password_hash FROM users WHERE username = $1", [username]);
+  const user = rows[0];
+  if (user && await bcrypt.compare(password, user.password_hash)) {
+    return res.status(200).json({ ok: true, user: { id: user.id, username: user.username } });
+  }
+  return res.status(401).json({ ok: false, error: "Invalid username or password." });
+}`,
+        findings: [
+          { role: "security", judge: "Security Judge", severity: "Critical", line: 3, msg: "Direct string concatenation builds a SQL injection vulnerability allowing authentication bypass." },
+          { role: "security", judge: "Security Judge", severity: "Critical", line: 5, msg: "Password is checked in plaintext and full user row is returned to the client." },
+          { role: "performance", judge: "Performance Judge", severity: "High", line: 3, msg: "SELECT * pulls unnecessary columns over the wire and misses parameterized query plan caching." },
+          { role: "ux", judge: "UX Judge", severity: "Medium", line: 8, msg: "Generic 'bad' message with HTTP 200 status confuses clients and error handling." }
+        ],
+        summary: "Critical SQL injection and plaintext credential handling blocked merge. Replace with parameterized queries, bcrypt verification, and explicit HTTP status codes."
+      },
+      payment_double: {
+        name: "Double-Charge Payment",
+        code: `app.post('/pay', async (req, res) => {
+  const user = await User.findById(req.body.userId);
+  if (user.balance >= req.body.amount) {
+    await chargeCard(user.card, req.body.amount);
+    user.balance -= req.body.amount;
+    await user.save();
+    res.send("paid");
+  }
+});`,
+        patched: `app.post('/pay', async (req, res) => {
+  const { userId, amount, idempotencyKey } = req.body;
+  if (!idempotencyKey || amount <= 0) {
+    return res.status(400).json({ error: "Invalid payment request." });
+  }
+  const result = await db.transaction(async (trx) => {
+    const updated = await User.decrementBalanceAtomic(userId, amount, trx);
+    if (!updated) return null;
+    await chargeCard(updated.card, amount, { idempotencyKey });
+    return updated;
+  });
+  if (!result) return res.status(409).json({ error: "Insufficient balance." });
+  return res.status(200).json({ status: "paid", balance: result.balance });
+});`,
+        findings: [
+          { role: "security", judge: "Security Judge", severity: "Critical", line: 3, msg: "TOCTOU race condition: concurrent requests can pass the balance check before debiting." },
+          { role: "performance", judge: "Performance Judge", severity: "High", line: 4, msg: "External chargeCard() call runs without an idempotency key or timeout guard." },
+          { role: "ux", judge: "UX Judge", severity: "Medium", line: 7, msg: "No response is sent when balance is insufficient, leaving the user request hanging." }
+        ],
+        summary: "Double-charge race condition detected. Use an atomic DB transaction, idempotency keys, and an explicit 409 response for insufficient funds."
+      },
+      react_secret: {
+        name: "Leaked API Secret",
+        code: `export async function askAI(prompt) {
+  const key = "sk-live-9876543210-DO-NOT-COMMIT";
+  const res = await fetch("https://api.example.com/v1/chat", {
+    method: "POST",
+    headers: { "Authorization": "Bearer " + key },
+    body: JSON.stringify({ prompt })
+  });
+  return res.json();
+}`,
+        patched: `export async function askAI(prompt) {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 15000);
+  try {
+    const res = await fetch("/api/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ prompt }),
+      signal: controller.signal
+    });
+    if (!res.ok) throw new Error("Request failed: " + res.status);
+    return await res.json();
+  } finally {
+    clearTimeout(timeout);
+  }
+}`,
+        findings: [
+          { role: "security", judge: "Security Judge", severity: "Critical", line: 2, msg: "Hardcoded live API secret in client-side code exposes credentials to anyone inspecting the bundle." },
+          { role: "performance", judge: "Performance Judge", severity: "Medium", line: 3, msg: "Missing AbortController timeout can keep UI requests hanging indefinitely." },
+          { role: "ux", judge: "UX Judge", severity: "High", line: 8, msg: "Missing res.ok check causes cryptic JSON parse failures on HTTP 4xx/5xx responses." }
+        ],
+        summary: "Hardcoded secret leaked in frontend code. Proxy through a backend route using environment variables and add timeout + error handling."
+      },
+      async_race: {
+        name: "Async Race Condition",
+        code: `let cache = {};
+async function loadProfile(id) {
+  if (!cache[id]) {
+    const data = await fetch('/api/users/' + id).then(r => r.json());
+    cache[id] = data;
+  }
+  return cache[id];
+}`,
+        patched: `const cache = new Map();
+const inFlight = new Map();
+async function loadProfile(id) {
+  if (cache.has(id)) return cache.get(id);
+  if (inFlight.has(id)) return inFlight.get(id);
+  const req = fetch('/api/users/' + encodeURIComponent(id))
+    .then(r => {
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      return r.json();
+    })
+    .then(data => {
+      cache.set(id, data);
+      return data;
+    })
+    .finally(() => inFlight.delete(id));
+  inFlight.set(id, req);
+  return req;
+}`,
+        findings: [
+          { role: "performance", judge: "Performance Judge", severity: "High", line: 4, msg: "Duplicate concurrent calls for the same id trigger a thundering herd of duplicate fetches." },
+          { role: "security", judge: "Security Judge", severity: "Medium", line: 4, msg: "Unencoded id in URL path enables path traversal or query parameter injection." },
+          { role: "ux", judge: "UX Judge", severity: "Medium", line: 4, msg: "No HTTP error handling; failed responses pollute or reject unexpectedly." }
+        ],
+        summary: "Added in-flight request deduplication, Map-based caching, URL encoding, and HTTP status checks."
+      }
+    };
+
+    const API_BASE = window.location.protocol === 'file:' ? 'http://localhost:5000' : '';
+    let currentReview = null;
+    let diffMode = 'unified';
+    let playbackTimer = null;
+    let isPaused = false;
+    let playbackSpeed = 650;
+    let visibleFindings = [];
+    let backendOnline = false;
+
+    const codeInput = document.getElementById('codeInput');
+    const lineNums = document.getElementById('lineNums');
+    const debateFeed = document.getElementById('debateFeed');
+    const conveneBtn = document.getElementById('conveneBtn');
+    const pauseBtn = document.getElementById('pauseBtn');
+    const replayBtn = document.getElementById('replayBtn');
+    const verdictBox = document.getElementById('verdictBox');
+    const diffSection = document.getElementById('diffSection');
+    const diffContainer = document.getElementById('diffContainer');
+    const diffUnifiedBtn = document.getElementById('diffUnifiedBtn');
+    const diffSplitBtn = document.getElementById('diffSplitBtn');
+
+    function updateLineNums() {
+      const lines = codeInput.value.split('
+').length;
+      lineNums.innerHTML = Array.from({ length: Math.max(1, lines) }, (_, i) => i + 1).join('<br>');
+    }
+    codeInput.addEventListener('input', updateLineNums);
+    codeInput.addEventListener('scroll', () => { lineNums.scrollTop = codeInput.scrollTop; });
+
+    async function checkBackend() {
+      try {
+        const res = await fetch(API_BASE + '/api/health', { method: 'GET' });
+        if (res.ok) {
+          const data = await res.json();
+          backendOnline = true;
+          document.getElementById('statusDot').classList.remove('offline');
+          document.getElementById('statusText').textContent = data.gemini_configured ? 'Live Flask + Gemini AI' : 'Flask Backend (Heuristic)';
+          document.getElementById('kpiMode').textContent = data.gemini_configured ? 'Gemini AI' : 'Flask Local';
+          return;
+        }
+      } catch (e) {}
+      backendOnline = false;
+      document.getElementById('statusDot').classList.add('offline');
+      document.getElementById('statusText').textContent = 'Static Heuristic Mode';
+      document.getElementById('kpiMode').textContent = 'Static';
+    }
+    checkBackend();
+
+    function loadScenario(key) {
+      document.querySelectorAll('.pill').forEach(p => p.classList.toggle('active', p.dataset.scenario === key));
+      codeInput.value = SCENARIOS[key].code;
+      updateLineNums();
+    }
+    loadScenario('sql_login');
+
+    document.querySelectorAll('.pill').forEach(btn => {
+      btn.addEventListener('click', () => loadScenario(btn.dataset.scenario));
+    });
+
+    document.getElementById('fileUpload').addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        codeInput.value = reader.result;
+        updateLineNums();
+      };
+      reader.readAsText(file);
+    });
+
+    document.getElementById('clearBtn').addEventListener('click', () => {
+      codeInput.value = '';
+      updateLineNums();
+    });
+
+    document.querySelectorAll('.speed-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.speed-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        playbackSpeed = Number(btn.dataset.speed);
+      });
+    });
+
+    document.querySelectorAll('.filter-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        renderFindings(visibleFindings);
+      });
+    });
+
+    function localHeuristicReview(code) {
+      const matched = Object.values(SCENARIOS).find(s => s.code.trim() === code.trim());
+      if (matched) {
+        return {
+          score: 38,
+          grade: "D — Needs Fixes",
+          summary: matched.summary,
+          findings: matched.findings,
+          patched: matched.patched
+        };
+      }
+      const findings = [];
+      if (/innerHTML|document\.write|eval\(/i.test(code)) {
+        findings.push({ role: "security", judge: "Security Judge", severity: "Critical", line: 1, msg: "Potentially unsafe DOM/code execution sink (innerHTML/eval/document.write) detected." });
+      }
+      if (/SELECT\s+.*(\+|\$\{)/i.test(code)) {
+        findings.push({ role: "security", judge: "Security Judge", severity: "Critical", line: 1, msg: "Possible SQL injection via string concatenation or template interpolation." });
+      }
+      if (/sk-|api[_-]?key\s*=\s*['"]/i.test(code)) {
+        findings.push({ role: "security", judge: "Security Judge", severity: "Critical", line: 1, msg: "Possible hardcoded API key or secret detected in source code." });
+      }
+      if (/for\s*\(.*for\s*\(/s.test(code)) {
+        findings.push({ role: "performance", judge: "Performance Judge", severity: "High", line: 1, msg: "Nested loops detected — review time complexity for large inputs." });
+      }
+      if (/console\.log\(/i.test(code)) {
+        findings.push({ role: "ux", judge: "UX Judge", severity: "Low", line: 1, msg: "Remove debug console.log statements before production deployment." });
+      }
+      if (findings.length === 0) {
+        findings.push({ role: "ux", judge: "UX Judge", severity: "Low", line: 1, msg: "No obvious high-risk anti-patterns found by the static heuristic engine. Looks clean!" });
+      }
+      const critical = findings.filter(f => f.severity === 'Critical').length;
+      const high = findings.filter(f => f.severity === 'High').length;
+      const score = Math.max(15, 96 - critical * 28 - high * 14 - (findings.length - critical - high) * 4);
+      const grade = score >= 85 ? "A — Approved" : score >= 65 ? "B — Minor Fixes" : score >= 45 ? "C — Caution" : "D — Blocked";
+      return {
+        score,
+        grade,
+        summary: findings.length === 1 && findings[0].severity === 'Low'
+          ? "Code passed baseline heuristic checks with strong cleanliness."
+          : `Detected ${findings.length} finding(s). Address critical security and performance warnings before merging.`,
+        findings,
+        patched: code
+      };
+    }
+
+    function renderFindings(list) {
+      const filter = document.querySelector('.filter-btn.active')?.dataset.filter || 'All';
+      const filtered = list.filter(f => {
+        if (filter === 'All') return true;
+        return f.severity === filter || f.role === filter;
+      });
+      if (!filtered.length) {
+        debateFeed.innerHTML = '<div class="empty-state">No findings match the current filter.</div>';
+        return;
+      }
+      debateFeed.innerHTML = filtered.map(f => `
+        <div class="judge-card ${f.role}">
+          <div class="judge-head">
+            <span class="judge-name">${f.judge}</span>
+            <span class="sev ${f.severity}">${f.severity}</span>
+          </div>
+          <div class="judge-msg">${f.msg}</div>
+          <div class="judge-meta">
+            <span>Line ~${f.line || 1}</span>
+            <span>${f.role.toUpperCase()}</span>
+          </div>
+        </div>
+      `).join('');
+      debateFeed.scrollTop = debateFeed.scrollHeight;
+    }
+
+    function computeDiff(orig, patched) {
+      const a = orig.split('
+');
+      const b = patched.split('
+');
+      const max = Math.max(a.length, b.length);
+      const rows = [];
+      for (let i = 0; i < max; i++) {
+        const l = a[i];
+        const r = b[i];
+        if (l === r) rows.push({ type: 'ctx', left: l ?? '', right: r ?? '' });
+        else {
+          if (l !== undefined) rows.push({ type: 'del', left: l, right: '' });
+          if (r !== undefined) rows.push({ type: 'add', left: '', right: r });
+        }
+      }
+      return rows;
+    }
+
+    function renderDiff() {
+      if (!currentReview) return;
+      const orig = codeInput.value;
+      const patched = currentReview.patched || orig;
+      const rows = computeDiff(orig, patched);
+
+      if (diffMode === 'unified') {
+        diffContainer.innerHTML = `<div class="diff-unified">` + rows.map(r => {
+          if (r.type === 'ctx') return `<div class="diff-line diff-ctx">  ${escapeHtml(r.left)}</div>`;
+          if (r.type === 'del') return `<div class="diff-line diff-del">- ${escapeHtml(r.left)}</div>`;
+          return `<div class="diff-line diff-add">+ ${escapeHtml(r.right)}</div>`;
+        }).join('') + `</div>`;
+      } else {
+        const leftLines = orig.split('
+');
+        const rightLines = patched.split('
+');
+        const max = Math.max(leftLines.length, rightLines.length);
+        let leftHtml = '<div class="diff-split-col"><div class="diff-split-head">Original Commit</div>';
+        let rightHtml = '<div class="diff-split-col"><div class="diff-split-head">Patched Code</div>';
+        for (let i = 0; i < max; i++) {
+          const l = leftLines[i] ?? '';
+          const r = rightLines[i] ?? '';
+          const changed = l !== r;
+          leftHtml += `<div class="diff-line ${changed && l ? 'diff-del' : 'diff-ctx'}">${escapeHtml(l)}</div>`;
+          rightHtml += `<div class="diff-line ${changed && r ? 'diff-add' : 'diff-ctx'}">${escapeHtml(r)}</div>`;
+        }
+        leftHtml += '</div>';
+        rightHtml += '</div>';
+        diffContainer.innerHTML = `<div class="diff-split">${leftHtml}${rightHtml}</div>`;
+      }
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    function playDebate(review) {
+      clearInterval(playbackTimer);
+      currentReview = review;
+      visibleFindings = [];
+      isPaused = false;
+      pauseBtn.disabled = false;
+      pauseBtn.textContent = 'Pause';
+      replayBtn.disabled = false;
+      document.getElementById('exportMdBtn').disabled = false;
+      document.getElementById('printBtn').disabled = false;
+
+      document.getElementById('kpiScore').textContent = review.score + '/100';
+      document.getElementById('kpiGrade').textContent = review.grade;
+      document.getElementById('kpiIssues').textContent = review.findings.length;
+      const crits = review.findings.filter(f => f.severity === 'Critical').length;
+      document.getElementById('kpiCritical').textContent = `${crits} critical`;
+
+      const showFinal = () => {
+        verdictBox.style.display = 'block';
+        document.getElementById('verdictTitle').textContent = `Verdict: ${review.grade} (${review.score}/100)`;
+        document.getElementById('verdictSummary').textContent = review.summary;
+        diffSection.style.display = 'block';
+        renderDiff();
+      };
+
+      if (playbackSpeed === 0) {
+        visibleFindings = [...review.findings];
+        renderFindings(visibleFindings);
+        showFinal();
+        return;
+      }
+
+      debateFeed.innerHTML = '';
+      let idx = 0;
+      const step = () => {
+        if (isPaused) return;
+        if (idx < review.findings.length) {
+          visibleFindings.push(review.findings[idx]);
+          renderFindings(visibleFindings);
+          idx++;
+        } else {
+          clearInterval(playbackTimer);
+          showFinal();
+        }
+      };
+      step();
+      playbackTimer = setInterval(step, playbackSpeed);
+    }
+
+    async function conveneCourt() {
+      const code = codeInput.value.trim();
+      if (!code) return;
+      conveneBtn.disabled = true;
+      conveneBtn.textContent = 'Convening...';
+      debateFeed.innerHTML = '<div class="empty-state">Judges are reviewing the commit...</div>';
+      try {
+        let result = null;
+        if (backendOnline) {
+          const res = await fetch(API_BASE + '/api/review', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ code })
+          });
+          if (res.ok) result = await res.json();
+        }
+        if (!result) result = localHeuristicReview(code);
+        playDebate(result);
+      } catch (err) {
+        playDebate(localHeuristicReview(code));
+      } finally {
+        conveneBtn.disabled = false;
+        conveneBtn.textContent = 'Convene Court';
+      }
+    }
+
+    conveneBtn.addEventListener('click', conveneCourt);
+    pauseBtn.addEventListener('click', () => {
+      isPaused = !isPaused;
+      pauseBtn.textContent = isPaused ? 'Resume' : 'Pause';
+    });
+    replayBtn.addEventListener('click', () => { if (currentReview) playDebate(currentReview); });
+
+    codeInput.addEventListener('keydown', (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') conveneCourt();
+    });
+
+    diffUnifiedBtn.addEventListener('click', () => {
+      diffMode = 'unified';
+      diffUnifiedBtn.classList.add('active');
+      diffSplitBtn.classList.remove('active');
+      renderDiff();
+    });
+    diffSplitBtn.addEventListener('click', () => {
+      diffMode = 'split';
+      diffSplitBtn.classList.add('active');
+      diffUnifiedBtn.classList.remove('active');
+      renderDiff();
+    });
+
+    document.getElementById('applyPatchBtn').addEventListener('click', () => {
+      if (!currentReview?.patched) return;
+      codeInput.value = currentReview.patched;
+      updateLineNums();
+      renderDiff();
+    });
+
+    document.getElementById('copyPatchBtn').addEventListener('click', async () => {
+      if (!currentReview?.patched) return;
+      await navigator.clipboard.writeText(currentReview.patched);
+      const btn = document.getElementById('copyPatchBtn');
+      btn.textContent = 'Copied!';
+      setTimeout(() => btn.textContent = 'Copy Patched Code', 1500);
+    });
+
+    document.getElementById('exportMdBtn').addEventListener('click', () => {
+      if (!currentReview) return;
+      const md = [
+        `# CommitCourt Review Report`,
+        `**Author:** Yash Shukla`,
+        `**Score:** ${currentReview.score}/100 (${currentReview.grade})`,
+        ``,
+        `## Verdict`,
+        currentReview.summary,
+        ``,
+        `## Findings`,
+        ...currentReview.findings.map(f => `- **[${f.severity}] ${f.judge} (Line ~${f.line || 1}):** ${f.msg}`),
+        ``,
+        `## Patched Code`,
+        '```',
+        currentReview.patched,
+        '```'
+      ].join('
+');
+      const blob = new Blob([md], { type: 'text/markdown' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'commitcourt-report.md';
+      a.click();
+    });
+
+    document.getElementById('printBtn').addEventListener('click', () => window.print());
+  </script>
+</body>
+</html>
