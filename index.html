@@ -34,7 +34,6 @@
 
     .container { max-width: 1280px; margin: 0 auto; padding: 20px; }
 
-    /* Header */
     header {
       display: flex;
       flex-wrap: wrap;
@@ -66,7 +65,6 @@
     .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 8px var(--accent); }
     .dot.offline { background: var(--gold); box-shadow: 0 0 8px rgba(245, 158, 11, 0.5); }
 
-    /* KPI Row */
     .kpi-grid {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
@@ -83,7 +81,6 @@
     .kpi-val { font-size: 26px; font-weight: 700; margin-top: 4px; color: var(--text); }
     .kpi-sub { font-size: 12px; color: var(--accent-2); margin-top: 2px; }
 
-    /* Main Grid */
     .main-grid {
       display: grid;
       grid-template-columns: 1.05fr 0.95fr;
@@ -112,7 +109,6 @@
     .panel-title { font-weight: 600; font-size: 14px; display: flex; align-items: center; gap: 8px; }
     .panel-body { padding: 16px; flex: 1; }
 
-    /* Controls */
     .btn-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
     button, .file-label {
       cursor: pointer;
@@ -144,7 +140,6 @@
     }
     input[type="file"] { display: none; }
 
-    /* Scenario Pills */
     .scenarios { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
     .pill {
       font-size: 12px; padding: 6px 12px; border-radius: 999px;
@@ -152,7 +147,6 @@
     }
     .pill.active, .pill:hover { color: var(--text); border-color: var(--accent); background: #0f3a2c; }
 
-    /* Editor */
     .editor-wrap {
       display: flex;
       border: 1px solid var(--border);
@@ -189,7 +183,6 @@
       overflow: auto;
     }
 
-    /* Playback Bar */
     .playback {
       display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between;
       margin-top: 12px;
@@ -197,7 +190,6 @@
       border-top: 1px solid var(--border);
     }
 
-    /* Judges & Debate Feed */
     .filter-bar { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
     .feed { display: flex; flex-direction: column; gap: 12px; max-height: 410px; overflow-y: auto; padding-right: 4px; }
     .judge-card {
@@ -223,7 +215,6 @@
     .judge-msg { font-size: 13px; color: #d1fae5; }
     .judge-meta { font-size: 12px; color: var(--muted); margin-top: 6px; display: flex; justify-content: space-between; align-items: center; }
 
-    /* Verdict & Diff */
     .verdict-box {
       margin-top: 20px;
       background: linear-gradient(135deg, rgba(16,185,129,0.12), rgba(7,29,22,0.95));
@@ -310,7 +301,6 @@
     </section>
 
     <div class="main-grid">
-      <!-- Editor Panel -->
       <div class="panel">
         <div class="panel-head">
           <div class="panel-title">Commit / Code Input</div>
@@ -346,7 +336,6 @@
         </div>
       </div>
 
-      <!-- Courtroom Panel -->
       <div class="panel">
         <div class="panel-head">
           <div class="panel-title">Courtroom Debate Feed</div>
@@ -372,7 +361,6 @@
       </div>
     </div>
 
-    <!-- Verdict -->
     <section class="verdict-box" id="verdictBox" style="display:none;">
       <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;">
         <div>
@@ -386,7 +374,6 @@
       </div>
     </section>
 
-    <!-- Diff Viewer -->
     <section class="panel diff-section" id="diffSection" style="display:none;">
       <div class="panel-head">
         <div class="panel-title">Patched Diff Viewer</div>
@@ -569,8 +556,7 @@ async function loadProfile(id) {
     const diffSplitBtn = document.getElementById('diffSplitBtn');
 
     function updateLineNums() {
-      const lines = codeInput.value.split('
-').length;
+      const lines = codeInput.value.split('\n').length;
       lineNums.innerHTML = Array.from({ length: Math.max(1, lines) }, (_, i) => i + 1).join('<br>');
     }
     codeInput.addEventListener('input', updateLineNums);
@@ -659,7 +645,7 @@ async function loadProfile(id) {
       if (/sk-|api[_-]?key\s*=\s*['"]/i.test(code)) {
         findings.push({ role: "security", judge: "Security Judge", severity: "Critical", line: 1, msg: "Possible hardcoded API key or secret detected in source code." });
       }
-      if (/for\s*\(.*for\s*\(/s.test(code)) {
+      if (/for\s*\([\s\S]*for\s*\(/i.test(code)) {
         findings.push({ role: "performance", judge: "Performance Judge", severity: "High", line: 1, msg: "Nested loops detected — review time complexity for large inputs." });
       }
       if (/console\.log\(/i.test(code)) {
@@ -710,10 +696,8 @@ async function loadProfile(id) {
     }
 
     function computeDiff(orig, patched) {
-      const a = orig.split('
-');
-      const b = patched.split('
-');
+      const a = orig.split('\n');
+      const b = patched.split('\n');
       const max = Math.max(a.length, b.length);
       const rows = [];
       for (let i = 0; i < max; i++) {
@@ -741,10 +725,8 @@ async function loadProfile(id) {
           return `<div class="diff-line diff-add">+ ${escapeHtml(r.right)}</div>`;
         }).join('') + `</div>`;
       } else {
-        const leftLines = orig.split('
-');
-        const rightLines = patched.split('
-');
+        const leftLines = orig.split('\n');
+        const rightLines = patched.split('\n');
         const max = Math.max(leftLines.length, rightLines.length);
         let leftHtml = '<div class="diff-split-col"><div class="diff-split-head">Original Commit</div>';
         let rightHtml = '<div class="diff-split-col"><div class="diff-split-head">Patched Code</div>';
@@ -896,8 +878,7 @@ async function loadProfile(id) {
         '```',
         currentReview.patched,
         '```'
-      ].join('
-');
+      ].join('\n');
       const blob = new Blob([md], { type: 'text/markdown' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
